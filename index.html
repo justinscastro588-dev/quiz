@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>CSS Quiz Pro</title>
+<style>
+body{
+  font-family:Arial;
+  background:#eef1ff;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+  margin:0;
+}
+.box{
+  background:white;
+  padding:25px;
+  width:340px;
+  border-radius:12px;
+  box-shadow:0 0 18px rgba(0,0,0,0.15);
+}
+h2{text-align:center;margin-top:0}
+input{width:100%;padding:10px;margin:6px 0}
+button{
+  width:100%;padding:10px;margin-top:8px;
+  background:#4b6cff;color:white;border:none;
+  border-radius:6px;font-size:15px;cursor:pointer;
+}
+button:hover{background:#2f4dff}
+.hidden{display:none}
+.question{margin:12px 0}
+.small{font-size:13px;color:#666;text-align:center}
+.timer{font-weight:bold;color:#e53935;text-align:center}
+.scoreItem{font-size:14px;border-bottom:1px solid #eee;padding:4px}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="box" id="loginBox">
+<h2>Login</h2>
+<input id="loginUser" placeholder="Username">
+<input id="loginPass" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<button onclick="showRegister()">Create Account</button>
+<button onclick="showTeacher()">Teacher Mode</button>
+<p id="loginMsg" class="small"></p>
+</div>
+
+<!-- REGISTER -->
+<div class="box hidden" id="registerBox">
+<h2>Create Account</h2>
+<input id="regUser" placeholder="Username">
+<input id="regPass" type="password" placeholder="Password">
+<button onclick="register()">Save Account</button>
+<button onclick="backToLogin()">Back</button>
+<p id="regMsg" class="small"></p>
+</div>
+
+<!-- QUIZ -->
+<div class="box hidden" id="quizBox">
+<h2>CSS Quiz</h2>
+<div class="timer">Time: <span id="time">60</span>s</div>
+<div id="quiz"></div>
+<button onclick="submitQuiz()">Submit</button>
+<button onclick="logout()">Logout</button>
+<h3 id="result"></h3>
+</div>
+
+<!-- TEACHER MODE -->
+<div class="box hidden" id="teacherBox">
+<h2>Saved Scores</h2>
+<div id="scores"></div>
+<button onclick="backToLogin()">Back</button>
+</div>
+
+<script>
+
+/* ---------- ACCOUNT SYSTEM ---------- */
+function register(){
+let u=regUser.value.trim();
+let p=regPass.value.trim();
+if(!u||!p){ regMsg.textContent="Enter username & password"; return;}
+localStorage.setItem("quizUser_"+u,p);
+regMsg.textContent="Account saved!";
+}
+
+function login(){
+let u=loginUser.value.trim();
+let p=loginPass.value.trim();
+let saved=localStorage.getItem("quizUser_"+u);
+
+if(saved===p){
+startQuiz(u);
+}else{
+loginMsg.textContent="Invalid login";
+}
+}
+
+function logout(){
+quizBox.classList.add("hidden");
+loginBox.classList.remove("hidden");
+clearInterval(timerInt);
+}
+
+/* ---------- PAGE SWITCH ---------- */
+function showRegister(){
+loginBox.classList.add("hidden");
+registerBox.classList.remove("hidden");
+}
+function backToLogin(){
+registerBox.classList.add("hidden");
+teacherBox.classList.add("hidden");
+loginBox.classList.remove("hidden");
+}
+
+/* ---------- QUESTIONS ---------- */
+const allQuestions=[
+{q:"Which One is the correct?",a:["Bakla ako","Hindi Bakla ako","Oo Bakla ako","All "],c:2},
+{q:"Pero what if?",a:["mahal kapa nya","May pag asa pang babalik siya","mag sosorry siya","at mag bebeg"],c:1},
+{q:"Mahal paba?",a:["Mahal pala tomboy","Babeng para sa lahat","size ano yan ","sakit no"],c:1},
+{q:"Background red?",a:["color:redroom","background nya around with bitch","bg:red","background-color wag muna balikan prince"],c:3},
+{q:"Center text?",a:["align:center","text-align:center","font:center","align-text:center"],c:1},
+{q:"Make bold text?",a:["font-weight:bold","text:bold","style:bold","weight:bold"],c:0}
+];
+
+let currentUser="";
+let questions=[];
+let timer=60;
+let timerInt;
+
+/* ---------- START QUIZ ---------- */
+function startQuiz(user){
+currentUser=user;
+loginBox.classList.add("hidden");
+quizBox.classList.remove("hidden");
+result.textContent="";
+timer=60;
+time.textContent=timer;
+
+/* RANDOM 4 QUESTIONS */
+questions=[...allQuestions].sort(()=>Math.random()-0.5).slice(0,4);
+
+let html="";
+questions.forEach((q,i)=>{
+html+=`<div class="question"><p>${i+1}. ${q.q}</p>`;
+q.a.forEach((c,j)=>{
+html+=`<label><input type="radio" name="q${i}" value="${j}"> ${c}</label><br>`;
+});
+html+="</div>";
+});
+quiz.innerHTML=html;
+
+/* TIMER */
+clearInterval(timerInt);
+timerInt=setInterval(()=>{
+timer--;
+time.textContent=timer;
+if(timer<=0){
+clearInterval(timerInt);
+submitQuiz();
+}
+},1000);
+}
+
+/* ---------- SUBMIT ---------- */
+function submitQuiz(){
+clearInterval(timerInt);
+let score=0;
+
+questions.forEach((q,i)=>{
+let ans=document.querySelector(`input[name=q${i}]:checked`);
+if(ans && Number(ans.value)===q.c) score++;
+});
+
+let text=`${currentUser} : ${score}/${questions.length} (${new Date().toLocaleString()})`;
+let arr=JSON.parse(localStorage.getItem("quizScores")||"[]");
+arr.push(text);
+localStorage.setItem("quizScores",JSON.stringify(arr));
+
+result.textContent="Score: "+score+" / "+questions.length;
+}
+
+/* ---------- TEACHER MODE ---------- */
+function showTeacher(){
+loginBox.classList.add("hidden");
+teacherBox.classList.remove("hidden");
+
+let arr=JSON.parse(localStorage.getItem("quizScores")||"[]");
+scores.innerHTML=arr.length?arr.map(s=>`<div class="scoreItem">${s}</div>`).join(""):"No scores yet";
+}
+
+</script>
+
+</body>
+</html>
